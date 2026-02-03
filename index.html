@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medicare Advantage HCC V28 RAF Calculator</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+    <!-- Babel Standalone for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        /* Custom scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Smooth transitions */
+        * {
+            transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* Gradient animations */
+        @keyframes gradient-shift {
+            0%, 100% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
+        .animate-gradient {
+            background-size: 200% 200%;
+            animation: gradient-shift 8s ease infinite;
+        }
+
+        /* Glass morphism effect */
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        /* Floating animation */
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+
+        .float-animation {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+
+        // Simple Info Icon Component
+        const InfoIcon = ({ className }) => (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        );
+
+        const DEMOGRAPHIC_COEFFICIENTS = {
+          'CNA_M0_34': 0.281, 'CNA_M35_44': 0.346, 'CNA_M45_54': 0.454, 'CNA_M55_59': 0.614,
+          'CNA_M60_64': 0.739, 'CNA_M65_69': 0.379, 'CNA_M70_74': 0.470, 'CNA_M75_79': 0.575,
+          'CNA_M80_84': 0.705, 'CNA_M85_89': 0.815, 'CNA_M90_94': 0.915, 'CNA_M95_GT': 0.987,
+          'CNA_F0_34': 0.366, 'CNA_F35_44': 0.439, 'CNA_F45_54': 0.509, 'CNA_F55_59': 0.609,
+          'CNA_F60_64': 0.705, 'CNA_F65_69': 0.405, 'CNA_F70_74': 0.475, 'CNA_F75_79': 0.560,
+          'CNA_F80_84': 0.678, 'CNA_F85_89': 0.798, 'CNA_F90_94': 0.882, 'CNA_F95_GT': 0.976,
+          'CD_M0_34': 0.420, 'CD_M35_44': 0.488, 'CD_M45_54': 0.595, 'CD_M55_59': 0.755,
+          'CD_M60_64': 0.880, 'CD_M65_69': 0.484, 'CD_M70_74': 0.575, 'CD_M75_79': 0.680,
+          'CD_M80_84': 0.810, 'CD_M85_89': 0.920, 'CD_M90_94': 1.020, 'CD_M95_GT': 1.092,
+          'CD_F0_34': 0.516, 'CD_F35_44': 0.589, 'CD_F45_54': 0.659, 'CD_F55_59': 0.759,
+          'CD_F60_64': 0.855, 'CD_F65_69': 0.530, 'CD_F70_74': 0.600, 'CD_F75_79': 0.685,
+          'CD_F80_84': 0.803, 'CD_F85_89': 0.923, 'CD_F90_94': 1.007, 'CD_F95_GT': 1.101,
+          'INS_M0_34': 0.796, 'INS_M35_44': 0.862, 'INS_M45_54': 0.968, 'INS_M55_59': 1.128,
+          'INS_M60_64': 1.253, 'INS_M65_69': 0.857, 'INS_M70_74': 0.948, 'INS_M75_79': 1.053,
+          'INS_M80_84': 1.183, 'INS_M85_89': 1.293, 'INS_M90_94': 1.393, 'INS_M95_GT': 1.465,
+          'INS_F0_34': 0.840, 'INS_F35_44': 0.913, 'INS_F45_54': 1.023, 'INS_F55_59': 1.123,
+          'INS_F60_64': 1.219, 'INS_F65_69': 0.819, 'INS_F70_74': 0.889, 'INS_F75_79': 0.974,
+          'INS_F80_84': 1.092, 'INS_F85_89': 1.212, 'INS_F90_94': 1.296, 'INS_F95_GT': 1.390,
+          'OriginallyDisabled_Female': 0.000, 'OriginallyDisabled_Male': 0.000,
+        };
+
+        const HCC_CATEGORIES = [
+          { code: 'HCC6', description: 'Opportunistic Infections', coefficient: 0.457 },
+          { code: 'HCC8', description: 'Metastatic Cancer', coefficient: 2.659 },
+          { code: 'HCC9', description: 'Lung, Other Severe Cancers', coefficient: 1.323 },
+          { code: 'HCC10', description: 'Lymphoma and Other Cancers', coefficient: 0.968 },
+          { code: 'HCC11', description: 'Colorectal, Breast, Prostate Cancer', coefficient: 0.361 },
+          { code: 'HCC12', description: 'Other Cancers', coefficient: 0.261 },
+          { code: 'HCC17', description: 'Diabetes with Acute Complications', coefficient: 0.368 },
+          { code: 'HCC18', description: 'Diabetes with Chronic Complications', coefficient: 0.368 },
+          { code: 'HCC19', description: 'Diabetes without Complication', coefficient: 0.118 },
+          { code: 'HCC21', description: 'Protein-Calorie Malnutrition', coefficient: 0.547 },
+          { code: 'HCC22', description: 'Morbid Obesity', coefficient: 0.273 },
+          { code: 'HCC23', description: 'Other Significant Endocrine/Metabolic', coefficient: 0.309 },
+          { code: 'HCC27', description: 'End-Stage Liver Disease', coefficient: 1.809 },
+          { code: 'HCC28', description: 'Cirrhosis of Liver', coefficient: 0.455 },
+          { code: 'HCC29', description: 'Chronic Hepatitis', coefficient: 0.188 },
+          { code: 'HCC35', description: 'Acute Renal Failure', coefficient: 0.497 },
+          { code: 'HCC36', description: 'Chronic Kidney Disease, Stage 5', coefficient: 0.491 },
+          { code: 'HCC37', description: 'Chronic Kidney Disease, Severe (Stage 4)', coefficient: 0.318 },
+          { code: 'HCC38', description: 'Chronic Kidney Disease, Moderate (Stage 3B)', coefficient: 0.237 },
+          { code: 'HCC39', description: 'Chronic Kidney Disease, Moderate (Stage 3, Except 3B)', coefficient: 0.237 },
+          { code: 'HCC46', description: 'Severe Hematological Disorders', coefficient: 1.279 },
+          { code: 'HCC47', description: 'Disorders of Immunity', coefficient: 0.495 },
+          { code: 'HCC48', description: 'Coagulation Defects', coefficient: 0.232 },
+          { code: 'HCC54', description: 'Drug/Alcohol Psychosis', coefficient: 0.485 },
+          { code: 'HCC55', description: 'Drug/Alcohol Dependence', coefficient: 0.485 },
+          { code: 'HCC57', description: 'Schizophrenia', coefficient: 0.591 },
+          { code: 'HCC58', description: 'Major Depression, Moderate or Severe, without Psychosis', coefficient: 0.413 },
+          { code: 'HCC70', description: 'Quadriplegia', coefficient: 1.398 },
+          { code: 'HCC71', description: 'Paraplegia', coefficient: 1.038 },
+          { code: 'HCC72', description: 'Spinal Cord Disorders/Injuries', coefficient: 0.549 },
+          { code: 'HCC73', description: 'Amyotrophic Lateral Sclerosis', coefficient: 1.094 },
+          { code: 'HCC74', description: 'Cerebral Palsy', coefficient: 0.368 },
+          { code: 'HCC75', description: 'Myasthenia Gravis/Myoneural Disorders', coefficient: 0.551 },
+          { code: 'HCC76', description: 'Muscular Dystrophy', coefficient: 0.551 },
+          { code: 'HCC77', description: 'Multiple Sclerosis', coefficient: 0.551 },
+          { code: 'HCC78', description: 'Parkinson and Huntington Diseases', coefficient: 0.608 },
+          { code: 'HCC79', description: 'Seizure Disorders and Convulsions', coefficient: 0.264 },
+          { code: 'HCC80', description: 'Coma, Brain Compression/Anoxic Damage', coefficient: 0.405 },
+          { code: 'HCC82', description: 'Respirator Dependence/Tracheostomy Status', coefficient: 1.317 },
+          { code: 'HCC83', description: 'Respiratory Arrest', coefficient: 0.586 },
+          { code: 'HCC84', description: 'Cardio-Respiratory Failure and Shock', coefficient: 0.365 },
+          { code: 'HCC85', description: 'Congestive Heart Failure', coefficient: 0.331 },
+          { code: 'HCC86', description: 'Acute Myocardial Infarction', coefficient: 0.331 },
+          { code: 'HCC87', description: 'Unstable Angina and Other Acute Ischemic Heart Disease', coefficient: 0.331 },
+          { code: 'HCC88', description: 'Angina Pectoris', coefficient: 0.116 },
+          { code: 'HCC96', description: 'Specified Heart Arrhythmias', coefficient: 0.318 },
+          { code: 'HCC99', description: 'Intracranial Hemorrhage', coefficient: 0.553 },
+          { code: 'HCC100', description: 'Ischemic or Unspecified Stroke', coefficient: 0.275 },
+          { code: 'HCC103', description: 'Hemiplegia/Hemiparesis', coefficient: 0.546 },
+          { code: 'HCC104', description: 'Monoplegia, Other Paralytic Syndromes', coefficient: 0.404 },
+          { code: 'HCC106', description: 'Atherosclerosis of Arteries, Other', coefficient: 0.302 },
+          { code: 'HCC107', description: 'Vascular Disease with Complications', coefficient: 0.302 },
+          { code: 'HCC108', description: 'Vascular Disease', coefficient: 0.228 },
+          { code: 'HCC110', description: 'Cystic Fibrosis', coefficient: 0.490 },
+          { code: 'HCC111', description: 'Chronic Obstructive Pulmonary Disease', coefficient: 0.335 },
+          { code: 'HCC112', description: 'Fibrosis of Lung and Other Chronic Lung Disorders', coefficient: 0.237 },
+          { code: 'HCC114', description: 'Aspiration and Specified Bacterial Pneumonias', coefficient: 0.607 },
+          { code: 'HCC115', description: 'Pneumococcal Pneumonia, Empyema, Lung Abscess', coefficient: 0.383 },
+          { code: 'HCC122', description: 'Proliferative Diabetic Retinopathy', coefficient: 0.000 },
+          { code: 'HCC124', description: 'Exudative Macular Degeneration', coefficient: 0.308 },
+          { code: 'HCC134', description: 'Dialysis Status', coefficient: 0.485 },
+          { code: 'HCC135', description: 'Acute Renal Failure with Dialysis', coefficient: 0.485 },
+          { code: 'HCC136', description: 'Chronic Kidney Disease, Stage 5', coefficient: 0.000 },
+          { code: 'HCC137', description: 'Chronic Kidney Disease, Severe (Stage 4)', coefficient: 0.000 },
+          { code: 'HCC157', description: 'Pressure Ulcer of Skin with Necrosis Through to Muscle', coefficient: 2.075 },
+          { code: 'HCC158', description: 'Pressure Ulcer of Skin with Full Thickness Skin Loss', coefficient: 1.074 },
+          { code: 'HCC159', description: 'Pressure Ulcer of Skin with Partial Thickness Skin Loss', coefficient: 0.535 },
+          { code: 'HCC161', description: 'Chronic Ulcer of Skin, Except Pressure', coefficient: 0.556 },
+          { code: 'HCC162', description: 'Severe Skin Burn or Condition', coefficient: 0.556 },
+          { code: 'HCC166', description: 'Severe Head Injury', coefficient: 0.556 },
+          { code: 'HCC167', description: 'Major Head Injury', coefficient: 0.223 },
+          { code: 'HCC169', description: 'Vertebral Fractures without Spinal Cord Injury', coefficient: 0.496 },
+          { code: 'HCC170', description: 'Hip Fracture/Dislocation', coefficient: 0.496 },
+          { code: 'HCC173', description: 'Traumatic Amputations and Complications', coefficient: 0.398 },
+          { code: 'HCC176', description: 'Complications of Specified Implanted Device or Graft', coefficient: 0.582 },
+          { code: 'HCC186', description: 'Major Organ Transplant or Replacement Status', coefficient: 1.165 },
+          { code: 'HCC188', description: 'Artificial Openings for Feeding or Elimination', coefficient: 0.739 },
+          { code: 'HCC189', description: 'Amputation Status, Lower Limb/Amputation Complications', coefficient: 0.856 },
+        ];
+
+        const DISEASE_INTERACTIONS = [
+          { name: 'HCC8_HCC85', description: 'Cancer + CHF', coefficient: 0.154, requires: ['HCC8', 'HCC85'] },
+          { name: 'HCC8_HCC96', description: 'Cancer + Arrhythmia', coefficient: 0.127, requires: ['HCC8', 'HCC96'] },
+          { name: 'HCC17_HCC18', description: 'Diabetes Acute + Chronic', coefficient: 0.118, requires: ['HCC17', 'HCC18'] },
+          { name: 'HCC27_HCC85', description: 'End-Stage Liver + CHF', coefficient: 0.213, requires: ['HCC27', 'HCC85'] },
+          { name: 'HCC57_HCC85', description: 'Schizophrenia + CHF', coefficient: 0.154, requires: ['HCC57', 'HCC85'] },
+          { name: 'HCC85_HCC96', description: 'CHF + Arrhythmia', coefficient: 0.189, requires: ['HCC85', 'HCC96'] },
+          { name: 'HCC99_HCC100', description: 'Intracranial Hem + Stroke', coefficient: 0.132, requires: ['HCC99', 'HCC100'] },
+          { name: 'Disabled_HCC6', description: 'Disabled + Opportunistic Infections', coefficient: 0.219, requires: ['HCC6'], requiresDisabled: true },
+          { name: 'Disabled_HCC8', description: 'Disabled + Cancer', coefficient: 0.485, requires: ['HCC8'], requiresDisabled: true },
+          { name: 'Disabled_HCC111', description: 'Disabled + COPD', coefficient: 0.191, requires: ['HCC111'], requiresDisabled: true },
+        ];
+
+        const HIERARCHIES = [
+          { dominant: 'HCC8', suppresses: ['HCC9', 'HCC10', 'HCC11', 'HCC12'] },
+          { dominant: 'HCC9', suppresses: ['HCC10', 'HCC11', 'HCC12'] },
+          { dominant: 'HCC10', suppresses: ['HCC11', 'HCC12'] },
+          { dominant: 'HCC11', suppresses: ['HCC12'] },
+          { dominant: 'HCC17', suppresses: ['HCC18', 'HCC19'] },
+          { dominant: 'HCC18', suppresses: ['HCC19'] },
+          { dominant: 'HCC27', suppresses: ['HCC28', 'HCC29'] },
+          { dominant: 'HCC28', suppresses: ['HCC29'] },
+          { dominant: 'HCC35', suppresses: ['HCC36', 'HCC37', 'HCC38', 'HCC39'] },
+          { dominant: 'HCC36', suppresses: ['HCC37', 'HCC38', 'HCC39'] },
+          { dominant: 'HCC37', suppresses: ['HCC38', 'HCC39'] },
+          { dominant: 'HCC38', suppresses: ['HCC39'] },
+          { dominant: 'HCC70', suppresses: ['HCC71', 'HCC72', 'HCC103', 'HCC104'] },
+          { dominant: 'HCC71', suppresses: ['HCC72', 'HCC103', 'HCC104'] },
+          { dominant: 'HCC72', suppresses: ['HCC103', 'HCC104'] },
+          { dominant: 'HCC103', suppresses: ['HCC104'] },
+          { dominant: 'HCC99', suppresses: ['HCC100'] },
+          { dominant: 'HCC106', suppresses: ['HCC107', 'HCC108'] },
+          { dominant: 'HCC107', suppresses: ['HCC108'] },
+          { dominant: 'HCC157', suppresses: ['HCC158', 'HCC159'] },
+          { dominant: 'HCC158', suppresses: ['HCC159'] },
+          { dominant: 'HCC166', suppresses: ['HCC167'] },
+        ];
+
+        const RAFCalculator = () => {
+          const [age, setAge] = useState(70);
+          const [gender, setGender] = useState('F');
+          const [enrollmentType, setEnrollmentType] = useState('community');
+          const [medicaidStatus, setMedicaidStatus] = useState(false);
+          const [originallyDisabled, setOriginallyDisabled] = useState(false);
+          const [selectedHCCs, setSelectedHCCs] = useState(new Set());
+          const [searchTerm, setSearchTerm] = useState('');
+
+          const getAgeGroup = (age) => {
+            if (age < 35) return '0_34';
+            if (age < 45) return '35_44';
+            if (age < 55) return '45_54';
+            if (age < 60) return '55_59';
+            if (age < 65) return '60_64';
+            if (age < 70) return '65_69';
+            if (age < 75) return '70_74';
+            if (age < 80) return '75_79';
+            if (age < 85) return '80_84';
+            if (age < 90) return '85_89';
+            if (age < 95) return '90_94';
+            return '95_GT';
+          };
+
+          const toggleHCC = (hccCode) => {
+            const newSelected = new Set(selectedHCCs);
+            if (newSelected.has(hccCode)) {
+              newSelected.delete(hccCode);
+            } else {
+              newSelected.add(hccCode);
+            }
+            setSelectedHCCs(newSelected);
+          };
+
+          const calculation = useMemo(() => {
+            const activeHCCs = new Set(selectedHCCs);
+            HIERARCHIES.forEach(rule => {
+              if (activeHCCs.has(rule.dominant)) {
+                rule.suppresses.forEach(hcc => activeHCCs.delete(hcc));
+              }
+            });
+
+            const ageGroup = getAgeGroup(age);
+            const genderCode = gender === 'M' ? 'M' : 'F';
+            let prefix = enrollmentType === 'institutional' ? 'INS' : medicaidStatus ? 'CD' : 'CNA';
+
+            const demoKey = `${prefix}_${genderCode}${ageGroup}`;
+            const demographicCoef = DEMOGRAPHIC_COEFFICIENTS[demoKey] || 0;
+            const disabledCoef = originallyDisabled ? (DEMOGRAPHIC_COEFFICIENTS[`OriginallyDisabled_${gender === 'M' ? 'Male' : 'Female'}`] || 0) : 0;
+
+            const hccContributions = Array.from(activeHCCs).map(hccCode => {
+              const hccData = HCC_CATEGORIES.find(h => h.code === hccCode);
+              return {
+                code: hccCode,
+                description: hccData?.description || 'Unknown',
+                coefficient: hccData?.coefficient || 0,
+              };
+            });
+
+            const hccTotal = hccContributions.reduce((sum, hcc) => sum + hcc.coefficient, 0);
+
+            const activeInteractions = DISEASE_INTERACTIONS.filter(interaction => {
+              if (interaction.requiresDisabled && !originallyDisabled) return false;
+              return interaction.requires.every(hcc => activeHCCs.has(hcc));
+            });
+
+            const interactionTotal = activeInteractions.reduce((sum, int) => sum + int.coefficient, 0);
+            const totalRAF = demographicCoef + disabledCoef + hccTotal + interactionTotal;
+            const suppressedHCCs = Array.from(selectedHCCs).filter(hcc => !activeHCCs.has(hcc));
+
+            return {
+              demographicCoef,
+              disabledCoef,
+              hccContributions,
+              hccTotal,
+              activeInteractions,
+              interactionTotal,
+              totalRAF,
+              suppressedHCCs,
+              demoKey,
+            };
+          }, [age, gender, enrollmentType, medicaidStatus, originallyDisabled, selectedHCCs]);
+
+          const filteredHCCs = HCC_CATEGORIES.filter(hcc =>
+            searchTerm === '' ||
+            hcc.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            hcc.description.toLowerCase().includes(searchTerm.toLowerCase())
+          );
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-3 sm:p-6 lg:p-8">
+              <div className="max-w-[1600px] mx-auto">
+                {/* Header */}
+                <div className="glass rounded-2xl shadow-2xl p-4 sm:p-6 lg:p-8 mb-4 sm:mb-6 border border-white/10">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+                    <div>
+                      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent mb-2">
+                        Medicare Advantage HCC V28
+                      </h1>
+                      <p className="text-sm sm:text-base text-slate-600 font-medium">
+                        Risk Adjustment Factor Calculator
+                      </p>
+                    </div>
+                    <div className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-xl shadow-lg">
+                      <div className="text-xs font-semibold text-white/80 uppercase tracking-wider">Model V28</div>
+                      <div className="text-lg font-bold text-white">2024+</div>
+                    </div>
+                  </div>
+                  <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-3 sm:p-4 flex items-start gap-3">
+                    <InfoIcon className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs sm:text-sm text-amber-900">
+                      <strong className="font-bold">Important:</strong> Representative V28 coefficients for educational purposes.
+                      <span className="hidden sm:inline"> Always verify with official CMS documentation.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
+                  {/* Input Panel */}
+                  <div className="glass rounded-2xl shadow-2xl p-4 sm:p-6 border border-white/10">
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-4 sm:mb-6 flex items-center gap-2">
+                      <div className="w-1 h-6 bg-gradient-to-b from-indigo-500 to-purple-500 rounded-full"></div>
+                      Demographics & Status
+                    </h2>
+
+                    <div className="space-y-4 sm:space-y-5 mb-6 sm:mb-8">
+                      <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-3">
+                          Age: <span className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent ml-2">{age}</span>
+                        </label>
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={age}
+                          onChange={(e) => setAge(parseInt(e.target.value))}
+                          className="w-full h-3 bg-gradient-to-r from-indigo-200 to-purple-200 rounded-full appearance-none cursor-pointer accent-indigo-600"
+                          style={{
+                            background: `linear-gradient(to right, #6366f1 0%, #a855f7 ${age}%, #e5e7eb ${age}%, #e5e7eb 100%)`
+                          }}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-2">Gender</label>
+                        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                          <button
+                            onClick={() => setGender('M')}
+                            className={`py-3 px-4 rounded-xl font-bold text-sm sm:text-base shadow-lg transform hover:scale-105 active:scale-95 ${
+                              gender === 'M'
+                                ? 'bg-gradient-to-r from-indigo-500 to-indigo-600 text-white shadow-indigo-500/50'
+                                : 'bg-white text-slate-700 hover:bg-slate-50 border-2 border-slate-200'
+                            }`}
+                          >
+                            Male
+                          </button>
+                          <button
+                            onClick={() => setGender('F')}
+                            className={`py-3 px-4 rounded-xl font-bold text-sm sm:text-base shadow-lg transform hover:scale-105 active:scale-95 ${
+                              gender === 'F'
+                                ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-purple-500/50'
+                                : 'bg-white text-slate-700 hover:bg-slate-50 border-2 border-slate-200'
+                            }`}
+                          >
+                            Female
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-2">Enrollment Type</label>
+                        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                          <button
+                            onClick={() => setEnrollmentType('community')}
+                            className={`py-3 px-4 rounded-xl font-bold text-sm sm:text-base shadow-lg transform hover:scale-105 active:scale-95 ${
+                              enrollmentType === 'community'
+                                ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-emerald-500/50'
+                                : 'bg-white text-slate-700 hover:bg-slate-50 border-2 border-slate-200'
+                            }`}
+                          >
+                            Community
+                          </button>
+                          <button
+                            onClick={() => setEnrollmentType('institutional')}
+                            className={`py-3 px-4 rounded-xl font-bold text-sm sm:text-base shadow-lg transform hover:scale-105 active:scale-95 ${
+                              enrollmentType === 'institutional'
+                                ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-blue-500/50'
+                                : 'bg-white text-slate-700 hover:bg-slate-50 border-2 border-slate-200'
+                            }`}
+                          >
+                            Institutional
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center p-4 bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl border-2 border-slate-200 hover:border-indigo-300 cursor-pointer"
+                           onClick={() => setMedicaidStatus(!medicaidStatus)}>
+                        <input
+                          type="checkbox"
+                          id="medicaid"
+                          checked={medicaidStatus}
+                          onChange={(e) => setMedicaidStatus(e.target.checked)}
+                          disabled={enrollmentType === 'institutional'}
+                          className="w-5 h-5 text-indigo-600 rounded-lg focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                        />
+                        <label htmlFor="medicaid" className="ml-3 text-sm font-bold text-slate-700 cursor-pointer">
+                          Medicaid Dual Eligible
+                        </label>
+                      </div>
+
+                      <div className="flex items-center p-4 bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl border-2 border-slate-200 hover:border-purple-300 cursor-pointer"
+                           onClick={() => setOriginallyDisabled(!originallyDisabled)}>
+                        <input
+                          type="checkbox"
+                          id="disabled"
+                          checked={originallyDisabled}
+                          onChange={(e) => setOriginallyDisabled(e.target.checked)}
+                          className="w-5 h-5 text-purple-600 rounded-lg focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                        />
+                        <label htmlFor="disabled" className="ml-3 text-sm font-bold text-slate-700 cursor-pointer">
+                          Originally Disabled
+                        </label>
+                      </div>
+                    </div>
+
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                      <div className="w-1 h-6 bg-gradient-to-b from-pink-500 to-rose-500 rounded-full"></div>
+                      HCC Selection
+                      <span className="ml-auto text-sm font-bold px-3 py-1 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-full">
+                        {selectedHCCs.size} selected
+                      </span>
+                    </h2>
+
+                    <div className="mb-4">
+                      <input
+                        type="text"
+                        placeholder="🔍 Search HCC codes or conditions..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-slate-700 placeholder-slate-400"
+                      />
+                    </div>
+
+                    <div className="h-[400px] sm:h-[500px] overflow-y-auto custom-scrollbar border-2 border-slate-200 rounded-xl bg-slate-50/50">
+                      {filteredHCCs.map((hcc, index) => (
+                        <div
+                          key={hcc.code}
+                          className={`p-3 sm:p-4 border-b border-slate-200 hover:bg-white cursor-pointer transform hover:scale-[1.02] ${
+                            selectedHCCs.has(hcc.code) ? 'bg-gradient-to-r from-indigo-50 to-purple-50 border-l-4 border-l-indigo-500' : ''
+                          }`}
+                          onClick={() => toggleHCC(hcc.code)}
+                        >
+                          <div className="flex items-start gap-3">
+                            <input
+                              type="checkbox"
+                              checked={selectedHCCs.has(hcc.code)}
+                              onChange={() => toggleHCC(hcc.code)}
+                              className="w-5 h-5 text-indigo-600 rounded-lg focus:ring-2 focus:ring-indigo-500 mt-1 cursor-pointer"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-black text-slate-900 text-sm sm:text-base">{hcc.code}</div>
+                              <div className="text-xs sm:text-sm text-slate-600 font-medium mt-1">{hcc.description}</div>
+                              <div className="text-xs sm:text-sm font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mt-2">
+                                RAF: +{hcc.coefficient.toFixed(3)}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Results Panel */}
+                  <div className="glass rounded-2xl shadow-2xl p-4 sm:p-6 border border-white/10">
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-4 sm:mb-6 flex items-center gap-2">
+                      <div className="w-1 h-6 bg-gradient-to-b from-emerald-500 to-teal-500 rounded-full"></div>
+                      RAF Score Breakdown
+                    </h2>
+
+                    {/* Total Score - Prominent Display */}
+                    <div className="bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 animate-gradient rounded-2xl p-6 sm:p-8 mb-6 text-white shadow-2xl shadow-purple-500/50 transform hover:scale-105">
+                      <div className="text-xs sm:text-sm font-bold opacity-90 uppercase tracking-wider mb-2">Total RAF Score</div>
+                      <div className="text-5xl sm:text-6xl lg:text-7xl font-black mb-3 drop-shadow-lg">{calculation.totalRAF.toFixed(3)}</div>
+                      <div className="text-xs sm:text-sm opacity-90 font-medium">
+                        Risk adjustment multiplier for payment calculations
+                      </div>
+                    </div>
+
+                    {/* Scrollable Results Area */}
+                    <div className="h-[500px] sm:h-[600px] overflow-y-auto custom-scrollbar space-y-4 sm:space-y-5 pr-2">
+                      {/* Demographic Component */}
+                      <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-4 border-2 border-blue-200 shadow-lg">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+                          <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
+                          Demographic Factor
+                        </h3>
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center bg-white/70 rounded-lg p-2 sm:p-3">
+                            <span className="text-xs sm:text-sm text-slate-700 font-medium">
+                              {calculation.demoKey.replace(/_/g, ' ')}
+                            </span>
+                            <span className="font-black text-blue-700 text-sm sm:text-base">
+                              {calculation.demographicCoef.toFixed(3)}
+                            </span>
+                          </div>
+                          {calculation.disabledCoef > 0 && (
+                            <div className="flex justify-between items-center bg-white/70 rounded-lg p-2 sm:p-3">
+                              <span className="text-xs sm:text-sm text-slate-700 font-medium">Originally Disabled</span>
+                              <span className="font-black text-blue-700 text-sm sm:text-base">
+                                {calculation.disabledCoef.toFixed(3)}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex justify-between items-center pt-2 border-t-2 border-blue-300">
+                            <span className="text-sm sm:text-base font-bold text-slate-900">Subtotal</span>
+                            <span className="font-black text-blue-900 text-lg sm:text-xl">
+                              {(calculation.demographicCoef + calculation.disabledCoef).toFixed(3)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* HCC Components */}
+                      {calculation.hccContributions.length > 0 && (
+                        <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl p-4 border-2 border-emerald-200 shadow-lg">
+                          <h3 className="text-base sm:text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+                            <span className="w-2 h-2 bg-emerald-500 rounded-full"></span>
+                            Active HCCs ({calculation.hccContributions.length})
+                          </h3>
+                          <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
+                            {calculation.hccContributions.map((hcc) => (
+                              <div key={hcc.code} className="flex justify-between items-start bg-white/70 rounded-lg p-2 sm:p-3">
+                                <div className="flex-1 pr-2">
+                                  <div className="font-bold text-slate-900 text-xs sm:text-sm">{hcc.code}</div>
+                                  <div className="text-xs text-slate-600">{hcc.description}</div>
+                                </div>
+                                <span className="font-black text-emerald-700 text-sm sm:text-base whitespace-nowrap">
+                                  +{hcc.coefficient.toFixed(3)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex justify-between items-center pt-3 mt-3 border-t-2 border-emerald-300">
+                            <span className="text-sm sm:text-base font-bold text-slate-900">HCC Subtotal</span>
+                            <span className="font-black text-emerald-900 text-lg sm:text-xl">
+                              {calculation.hccTotal.toFixed(3)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Suppressed HCCs */}
+                      {calculation.suppressedHCCs.length > 0 && (
+                        <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-xl p-4 border-2 border-orange-200 shadow-lg">
+                          <h3 className="text-base sm:text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+                            <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                            Suppressed HCCs
+                          </h3>
+                          <div className="space-y-2">
+                            {calculation.suppressedHCCs.map((hcc) => {
+                              const hccData = HCC_CATEGORIES.find(h => h.code === hcc);
+                              return (
+                                <div key={hcc} className="bg-white/70 rounded-lg p-2 sm:p-3">
+                                  <span className="font-bold text-orange-700 text-xs sm:text-sm">{hcc}</span>
+                                  <span className="text-xs text-slate-600 ml-2">({hccData?.description})</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="text-xs text-slate-600 mt-3 font-medium">
+                            Excluded by hierarchy rules
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Disease Interactions */}
+                      {calculation.activeInteractions.length > 0 && (
+                        <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-4 border-2 border-purple-200 shadow-lg">
+                          <h3 className="text-base sm:text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+                            <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                            Disease Interactions ({calculation.activeInteractions.length})
+                          </h3>
+                          <div className="space-y-2">
+                            {calculation.activeInteractions.map((interaction, idx) => (
+                              <div key={idx} className="flex justify-between items-start bg-white/70 rounded-lg p-2 sm:p-3">
+                                <div className="flex-1 pr-2">
+                                  <div className="font-bold text-slate-900 text-xs sm:text-sm">{interaction.name}</div>
+                                  <div className="text-xs text-slate-600">{interaction.description}</div>
+                                </div>
+                                <span className="font-black text-purple-700 text-sm sm:text-base whitespace-nowrap">
+                                  +{interaction.coefficient.toFixed(3)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex justify-between items-center pt-3 mt-3 border-t-2 border-purple-300">
+                            <span className="text-sm sm:text-base font-bold text-slate-900">Interaction Subtotal</span>
+                            <span className="font-black text-purple-900 text-lg sm:text-xl">
+                              {calculation.interactionTotal.toFixed(3)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Final Summary */}
+                      <div className="bg-gradient-to-br from-slate-100 to-slate-200 rounded-xl p-4 sm:p-5 border-2 border-slate-300 shadow-xl">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-4">Calculation Summary</h3>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center text-sm sm:text-base">
+                            <span className="text-slate-700 font-medium">Demographics</span>
+                            <span className="font-bold text-slate-900">
+                              {(calculation.demographicCoef + calculation.disabledCoef).toFixed(3)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center text-sm sm:text-base">
+                            <span className="text-slate-700 font-medium">HCC Conditions</span>
+                            <span className="font-bold text-slate-900">{calculation.hccTotal.toFixed(3)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-sm sm:text-base">
+                            <span className="text-slate-700 font-medium">Interactions</span>
+                            <span className="font-bold text-slate-900">{calculation.interactionTotal.toFixed(3)}</span>
+                          </div>
+                          <div className="flex justify-between items-center pt-4 border-t-4 border-indigo-500">
+                            <span className="font-black text-slate-900 text-lg sm:text-xl">Final RAF Score</span>
+                            <span className="font-black bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent text-2xl sm:text-3xl">
+                              {calculation.totalRAF.toFixed(3)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<RAFCalculator />);
+    </script>
+</body>
+</html>
